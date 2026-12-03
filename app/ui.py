@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 
 import flet as ft
 from pydantic import ValidationError
 
+from app.ai_service import AIServiceError, AIServiceTimeoutError, InvalidImageError
 from app.schemas import ItemFilters, ItemMetadata, OutfitSuggestion, WardrobeItem
 from app.wardrobe import Wardrobe, WardrobeStorageError
 
@@ -43,6 +43,41 @@ def main(page: ft.Page) -> None:
                 duration=4000,
             )
         )
+
+    def friendly_error(exc: Exception, action: str) -> str:
+        if isinstance(exc, AIServiceTimeoutError):
+            return f"Gemini took too long to {action}. Please try again."
+        if isinstance(exc, AIServiceError):
+            details = str(exc).casefold()
+            if "503" in details or "unavailable" in details:
+                return "Gemini is temporarily busy. Please try again shortly."
+            if "404" in details or "not_found" in details:
+                return (
+                    "The configured Gemini model is unavailable. Check "
+                    "GEMINI_MODEL in your .env file."
+                )
+            if "401" in details or "403" in details or "permission_denied" in details:
+                return (
+                    "Gemini rejected the API key or its permissions. Check "
+                    "GEMINI_API_KEY in your .env file."
+                )
+            return (
+                f"Gemini could not {action}. Check your API key and model, "
+                f"then try again. Details: {exc}"
+            )
+        if isinstance(exc, InvalidImageError):
+            return (
+                "Choose a valid, non-empty image in JPG, PNG, GIF, WebP, "
+                "BMP, or TIFF format."
+            )
+        if isinstance(exc, WardrobeStorageError):
+            return (
+                f"FitSense could not {action} because local image storage is "
+                f"unavailable. Check data/images and its permissions. Details: {exc}"
+            )
+        if isinstance(exc, OSError):
+            return f"FitSense could not {action} because a local file is unavailable."
+        return f"Could not {action}: {exc}"
 
     category_filter = ft.Dropdown(
         label="Category",
@@ -82,22 +117,24 @@ def main(page: ft.Page) -> None:
         padding=4,
     )
     item_count = ft.Text("0 pieces", size=13, color=MUTED)
+    empty_state_title = ft.Text(
+        "Your wardrobe is ready for its first piece.",
+        size=16,
+        color=MUTED,
+        text_align=ft.TextAlign.CENTER,
+    )
+    empty_state_description = ft.Text(
+        "Add a clothing photo above to get started.",
+        size=13,
+        color=MUTED,
+        text_align=ft.TextAlign.CENTER,
+    )
     empty_state = ft.Container(
         content=ft.Column(
             [
                 ft.Icon(ft.Icons.CHECKROOM, size=34, color="#AAB3AA"),
-                ft.Text(
-                    "Your wardrobe is ready for its first piece.",
-                    size=16,
-                    color=MUTED,
-                    text_align=ft.TextAlign.CENTER,
-                ),
-                ft.Text(
-                    "Add a clothing photo above to get started.",
-                    size=13,
-                    color=MUTED,
-                    text_align=ft.TextAlign.CENTER,
-                ),
+                empty_state_title,
+                empty_state_description,
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=8,
@@ -207,7 +244,7 @@ def main(page: ft.Page) -> None:
             save_button.visible = True
             show_message("Analysis complete. Review the details before saving.")
         except Exception as exc:
-            show_message(f"Image analysis failed: {exc}", error=True)
+            show_message(friendly_error(exc, "analyze this photo"), error=True)
         finally:
             analyze_button.disabled = False
             analyze_progress.visible = False
@@ -255,10 +292,15 @@ def main(page: ft.Page) -> None:
             selected_image_path = None
             selected_image_name = None
             selected_image_bytes = None
-            refresh_items()
-            show_message("Item added to your wardrobe.")
+            if refresh_items(show_errors=False):
+                show_message("Item added to your wardrobe.")
+            else:
+                show_message(
+                    "Item added, but the wardrobe could not be refreshed.",
+                    error=True,
+                )
         except Exception as exc:
-            show_message(f"Could not add this item: {exc}", error=True)
+            show_message(friendly_error(exc, "add this item"), error=True)
         finally:
             save_button.disabled = False
             save_progress.visible = False
@@ -271,18 +313,24 @@ def main(page: ft.Page) -> None:
         try:
             deleted = await asyncio.to_thread(wardrobe.delete_item, item.id)
             if deleted:
-                refresh_items()
-                show_message(f"{item.name} was removed.")
+                if refresh_items(show_errors=False):
+                    show_message(f"{item.name} was removed.")
+                else:
+                    show_message(
+                        f"{item.name} was removed, but the wardrobe could not "
+                        "be refreshed.",
+                        error=True,
+                    )
             else:
                 show_message("This item was already removed.", error=True)
         except Exception as exc:
-            show_message(f"Could not delete the item: {exc}", error=True)
+            show_message(friendly_error(exc, "delete this item"), error=True)
 
     def item_image(item_id: int, width: int, height: int) -> ft.Control:
         try:
             image_data = wardrobe.get_item_image_bytes(item_id)
         except (LookupError, WardrobeStorageError) as exc:
-            show_message(f"Could not load an item photo: {exc}", error=True)
+            show_message(friendly_error(exc, "load this item's photo"), error=True)
             return ft.Container(
                 content=ft.Icon(ft.Icons.IMAGE_OUTLINED, size=34, color=MUTED),
                 bgcolor="#ECEEEA",
@@ -328,10 +376,16 @@ def main(page: ft.Page) -> None:
                 if updated is None:
                     show_message("This item no longer exists.", error=True)
                     return
-                refresh_items()
-                show_message(f"{updated.name} was updated.")
+                if refresh_items(show_errors=False):
+                    show_message(f"{updated.name} was updated.")
+                else:
+                    show_message(
+                        f"{updated.name} was updated, but the wardrobe could not "
+                        "be refreshed.",
+                        error=True,
+                    )
             except Exception as exc:
-                show_message(f"Could not update this item: {exc}", error=True)
+                show_message(friendly_error(exc, "save these changes"), error=True)
 
         page.show_dialog(
             ft.AlertDialog(
@@ -436,25 +490,62 @@ def main(page: ft.Page) -> None:
         if selected not in {option.key for option in options}:
             control.value = ""
 
-    def refresh_items(_event: object | None = None) -> None:
-        all_items = wardrobe.list_items()
-        _set_filter_options(category_filter, {item.category for item in all_items}, "All categories")
-        _set_filter_options(season_filter, {item.season for item in all_items}, "All seasons")
-        _set_filter_options(color_filter, {item.color for item in all_items}, "All colors")
-        _set_filter_options(formality_filter, {item.formality for item in all_items}, "All levels")
+    def refresh_items(
+        _event: object | None = None,
+        *,
+        show_errors: bool = True,
+    ) -> bool:
+        try:
+            all_items = wardrobe.list_items()
+            _set_filter_options(
+                category_filter,
+                {item.category for item in all_items},
+                "All categories",
+            )
+            _set_filter_options(
+                season_filter,
+                {item.season for item in all_items},
+                "All seasons",
+            )
+            _set_filter_options(
+                color_filter,
+                {item.color for item in all_items},
+                "All colors",
+            )
+            _set_filter_options(
+                formality_filter,
+                {item.formality for item in all_items},
+                "All levels",
+            )
 
-        filters = ItemFilters(
-            category=category_filter.value or None,
-            season=season_filter.value or None,
-            color=color_filter.value or None,
-            formality=formality_filter.value or None,
-        )
-        items = wardrobe.list_items(filters)
+            filters = ItemFilters(
+                category=category_filter.value or None,
+                season=season_filter.value or None,
+                color=color_filter.value or None,
+                formality=formality_filter.value or None,
+            )
+            items = wardrobe.list_items(filters) if all_items else []
+        except Exception as exc:
+            item_grid.controls = []
+            item_grid.visible = False
+            empty_state.visible = False
+            if show_errors:
+                show_message(friendly_error(exc, "load the wardrobe"), error=True)
+            page.update()
+            return False
+
         item_grid.controls = [item_card(item) for item in items]
         item_count.value = f"{len(items)} {'piece' if len(items) == 1 else 'pieces'}"
-        empty_state.visible = not all_items
-        item_grid.visible = bool(all_items)
+        if not all_items:
+            empty_state_title.value = "Your wardrobe is ready for its first piece."
+            empty_state_description.value = "Add a clothing photo above to get started."
+        elif not items:
+            empty_state_title.value = "No items match these filters."
+            empty_state_description.value = "Reset filters or choose different options."
+        empty_state.visible = not items
+        item_grid.visible = bool(items)
         page.update()
+        return True
 
     def reset_filters(_event: object) -> None:
         for control in (
@@ -705,6 +796,20 @@ def main(page: ft.Page) -> None:
         page.update()
         try:
             inventory = await asyncio.to_thread(wardrobe.list_items)
+            if len(inventory) < 2:
+                recommendations_column.controls = [
+                    ft.Container(
+                        content=ft.Text(
+                            "Add at least two clothing items to your wardrobe "
+                            "before generating outfit ideas.",
+                            color=MUTED,
+                        ),
+                        bgcolor=SURFACE,
+                        border_radius=12,
+                        padding=16,
+                    )
+                ]
+                return
             result = await asyncio.to_thread(
                 wardrobe.recommend_outfits,
                 occasion,
@@ -720,7 +825,7 @@ def main(page: ft.Page) -> None:
             recommendations_column.controls = [
                 ft.Container(
                     content=ft.Text(
-                        f"Could not generate outfit ideas: {exc}",
+                        friendly_error(exc, "generate outfit ideas"),
                         color="#9A4141",
                     ),
                     bgcolor="#FFF0EE",
