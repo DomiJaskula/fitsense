@@ -16,6 +16,14 @@ FitSense is a local-first desktop app for organizing clothing and planning outfi
 - **Zero-config Local Mock Mode:** Run and explore the app without an API key. Add `GEMINI_API_KEY` to `.env` to enable Gemini.
 - **Local persistence:** Clothing images are copied into `data/images/`; metadata is stored in SQLite.
 
+## Screenshots
+
+Add these screenshots to the `assets/` directory before publishing:
+
+![FitSense wardrobe view](assets/wardrobe.png)
+
+![FitSense outfit recommendations](assets/outfits.png)
+
 ## Architecture
 
 The Flet interface in `app/ui.py` talks only to the `Wardrobe` business service. `app/wardrobe.py` coordinates image storage, database operations, and AI requests. `app/database.py` owns SQLite persistence, while `app/ai_service.py` encapsulates Gemini integration and local mock responses. `app/schemas.py` defines the validated Pydantic data models, and `app/config.py` loads environment settings and project paths.
