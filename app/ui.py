@@ -11,11 +11,15 @@ from app.ai_service import AIServiceError, AIServiceTimeoutError, InvalidImageEr
 from app.schemas import ItemFilters, ItemMetadata, OutfitSuggestion, WardrobeItem
 from app.wardrobe import Wardrobe, WardrobeStorageError
 
-BACKGROUND = "#F5F5F2"
-SURFACE = "#FFFFFF"
-INK = "#202321"
-MUTED = "#747B76"
-ACCENT = "#536B52"
+BACKGROUND = "#F5EFE6"
+SURFACE = "#FCF9F4"
+BORDER = "#E3D7C8"
+ACCENT = "#8B5E3C"
+LATTE = "#ECE3D6"
+LATTE_TEXT = "#4A3728"
+INK = "#2C211B"
+MUTED = "#6F5D50"
+ERROR = "#9A493E"
 IMAGE_EXTENSIONS = ["bmp", "gif", "jpeg", "jpg", "png", "tif", "tiff", "webp"]
 
 
@@ -26,7 +30,19 @@ def main(page: ft.Page) -> None:
     page.theme = ft.Theme(color_scheme_seed=ACCENT)
     page.theme_mode = ft.ThemeMode.LIGHT
     page.bgcolor = BACKGROUND
-    page.padding = 24
+    page.padding = 0
+
+    primary_button_style = ft.ButtonStyle(
+        bgcolor=ACCENT,
+        color=SURFACE,
+        padding=ft.Padding.symmetric(horizontal=18, vertical=12),
+    )
+    secondary_button_style = ft.ButtonStyle(
+        bgcolor=LATTE,
+        color=LATTE_TEXT,
+        side=ft.BorderSide(width=1, color=BORDER),
+        padding=ft.Padding.symmetric(horizontal=16, vertical=10),
+    )
 
     file_picker = ft.FilePicker()
     page.services.append(file_picker)
@@ -39,7 +55,7 @@ def main(page: ft.Page) -> None:
         page.show_dialog(
             ft.SnackBar(
                 content=ft.Text(message, color=SURFACE),
-                bgcolor="#A64040" if error else "#344B35",
+                bgcolor=ERROR if error else ACCENT,
                 duration=4000,
             )
         )
@@ -84,6 +100,11 @@ def main(page: ft.Page) -> None:
         value="",
         options=[ft.DropdownOption(key="", text="All categories")],
         on_select=lambda _event: refresh_items(),
+        filled=True,
+        fill_color=SURFACE,
+        border_color=BORDER,
+        focused_border_color=ACCENT,
+        color=INK,
         col={"xs": 12, "sm": 6, "md": 3},
     )
     season_filter = ft.Dropdown(
@@ -91,6 +112,11 @@ def main(page: ft.Page) -> None:
         value="",
         options=[ft.DropdownOption(key="", text="All seasons")],
         on_select=lambda _event: refresh_items(),
+        filled=True,
+        fill_color=SURFACE,
+        border_color=BORDER,
+        focused_border_color=ACCENT,
+        color=INK,
         col={"xs": 12, "sm": 6, "md": 3},
     )
     color_filter = ft.Dropdown(
@@ -98,6 +124,11 @@ def main(page: ft.Page) -> None:
         value="",
         options=[ft.DropdownOption(key="", text="All colors")],
         on_select=lambda _event: refresh_items(),
+        filled=True,
+        fill_color=SURFACE,
+        border_color=BORDER,
+        focused_border_color=ACCENT,
+        color=INK,
         col={"xs": 12, "sm": 6, "md": 3},
     )
     formality_filter = ft.Dropdown(
@@ -105,12 +136,17 @@ def main(page: ft.Page) -> None:
         value="",
         options=[ft.DropdownOption(key="", text="All levels")],
         on_select=lambda _event: refresh_items(),
+        filled=True,
+        fill_color=SURFACE,
+        border_color=BORDER,
+        focused_border_color=ACCENT,
+        color=INK,
         col={"xs": 12, "sm": 6, "md": 3},
     )
 
     item_grid = ft.GridView(
         expand=True,
-        max_extent=280,
+        max_extent=320,
         child_aspect_ratio=0.76,
         spacing=16,
         run_spacing=16,
@@ -132,7 +168,7 @@ def main(page: ft.Page) -> None:
     empty_state = ft.Container(
         content=ft.Column(
             [
-                ft.Icon(ft.Icons.CHECKROOM, size=34, color="#AAB3AA"),
+                ft.Icon(ft.Icons.CHECKROOM_OUTLINED, size=34, color=MUTED),
                 empty_state_title,
                 empty_state_description,
             ],
@@ -153,12 +189,53 @@ def main(page: ft.Page) -> None:
         border_radius=10,
         visible=False,
         error_content=ft.Icon(ft.Icons.IMAGE_OUTLINED, color=MUTED),
+        semantics_label="Selected clothing photo",
     )
-    name_field = ft.TextField(label="Item name", expand=True)
-    category_field = ft.TextField(label="Category", expand=True)
-    color_field = ft.TextField(label="Color", expand=True)
-    season_field = ft.TextField(label="Season", expand=True)
-    formality_field = ft.TextField(label="Formality", expand=True)
+    name_field = ft.TextField(
+        label="Item name",
+        expand=True,
+        filled=True,
+        fill_color=SURFACE,
+        border_color=BORDER,
+        focused_border_color=ACCENT,
+        color=INK,
+    )
+    category_field = ft.TextField(
+        label="Category",
+        expand=True,
+        filled=True,
+        fill_color=SURFACE,
+        border_color=BORDER,
+        focused_border_color=ACCENT,
+        color=INK,
+    )
+    color_field = ft.TextField(
+        label="Color",
+        expand=True,
+        filled=True,
+        fill_color=SURFACE,
+        border_color=BORDER,
+        focused_border_color=ACCENT,
+        color=INK,
+    )
+    season_field = ft.TextField(
+        label="Season",
+        expand=True,
+        filled=True,
+        fill_color=SURFACE,
+        border_color=BORDER,
+        focused_border_color=ACCENT,
+        color=INK,
+    )
+    formality_field = ft.TextField(
+        label="Formality",
+        expand=True,
+        filled=True,
+        fill_color=SURFACE,
+        border_color=BORDER,
+        focused_border_color=ACCENT,
+        color=INK,
+    )
     metadata_form = ft.Container(
         content=ft.Column(
             [
@@ -181,14 +258,15 @@ def main(page: ft.Page) -> None:
     )
     analyze_progress = ft.ProgressRing(visible=False, width=20, height=20)
     save_progress = ft.ProgressRing(visible=False, width=20, height=20)
-    analyze_button = ft.FilledButton(
-        "Analyze with AI",
-        icon=ft.Icons.AUTO_AWESOME,
+    analyze_button = ft.OutlinedButton(
+        "Auto-fill details",
+        style=secondary_button_style,
         disabled=True,
     )
     save_button = ft.FilledButton(
-        "Add to wardrobe",
+        "Save to wardrobe",
         icon=ft.Icons.ADD,
+        style=primary_button_style,
         visible=False,
     )
 
@@ -242,7 +320,7 @@ def main(page: ft.Page) -> None:
             formality_field.value = metadata.formality
             metadata_form.visible = True
             save_button.visible = True
-            show_message("Analysis complete. Review the details before saving.")
+            show_message("Details are ready. Review them before saving.")
         except Exception as exc:
             show_message(friendly_error(exc, "analyze this photo"), error=True)
         finally:
@@ -326,34 +404,75 @@ def main(page: ft.Page) -> None:
         except Exception as exc:
             show_message(friendly_error(exc, "delete this item"), error=True)
 
-    def item_image(item_id: int, width: int, height: int) -> ft.Control:
+    def item_image(item: WardrobeItem, width: int, height: int) -> ft.Control:
         try:
-            image_data = wardrobe.get_item_image_bytes(item_id)
+            image_data = wardrobe.get_item_image_bytes(item.id)
         except (LookupError, WardrobeStorageError) as exc:
             show_message(friendly_error(exc, "load this item's photo"), error=True)
             return ft.Container(
                 content=ft.Icon(ft.Icons.IMAGE_OUTLINED, size=34, color=MUTED),
-                bgcolor="#ECEEEA",
+                bgcolor=LATTE,
                 alignment=ft.Alignment(0, 0),
                 width=width,
                 height=height,
-                border_radius=12,
+                border_radius=10,
             )
         return ft.Image(
             src=image_data,
             width=width,
             height=height,
             fit=ft.BoxFit.COVER,
-            border_radius=12,
+            border_radius=10,
+            semantics_label=item.name,
             error_content=ft.Icon(ft.Icons.IMAGE_OUTLINED, color=MUTED),
         )
 
     def edit_item(item: WardrobeItem) -> None:
-        name_input = ft.TextField(label="Item name", value=item.name)
-        category_input = ft.TextField(label="Category", value=item.category)
-        color_input = ft.TextField(label="Color", value=item.color)
-        season_input = ft.TextField(label="Season", value=item.season)
-        formality_input = ft.TextField(label="Formality", value=item.formality)
+        name_input = ft.TextField(
+            label="Item name",
+            value=item.name,
+            filled=True,
+            fill_color=SURFACE,
+            border_color=BORDER,
+            focused_border_color=ACCENT,
+            color=INK,
+        )
+        category_input = ft.TextField(
+            label="Category",
+            value=item.category,
+            filled=True,
+            fill_color=SURFACE,
+            border_color=BORDER,
+            focused_border_color=ACCENT,
+            color=INK,
+        )
+        color_input = ft.TextField(
+            label="Color",
+            value=item.color,
+            filled=True,
+            fill_color=SURFACE,
+            border_color=BORDER,
+            focused_border_color=ACCENT,
+            color=INK,
+        )
+        season_input = ft.TextField(
+            label="Season",
+            value=item.season,
+            filled=True,
+            fill_color=SURFACE,
+            border_color=BORDER,
+            focused_border_color=ACCENT,
+            color=INK,
+        )
+        formality_input = ft.TextField(
+            label="Formality",
+            value=item.formality,
+            filled=True,
+            fill_color=SURFACE,
+            border_color=BORDER,
+            focused_border_color=ACCENT,
+            color=INK,
+        )
 
         async def save_changes(_event: object) -> None:
             try:
@@ -390,7 +509,8 @@ def main(page: ft.Page) -> None:
         page.show_dialog(
             ft.AlertDialog(
                 modal=True,
-                title=ft.Text(f"Edit {item.name}"),
+                bgcolor=SURFACE,
+                title=ft.Text(f"Edit {item.name}", color=INK),
                 content=ft.Column(
                     [
                         name_input,
@@ -406,9 +526,14 @@ def main(page: ft.Page) -> None:
                 actions=[
                     ft.TextButton(
                         "Cancel",
+                        style=secondary_button_style,
                         on_click=lambda _event: page.pop_dialog(),
                     ),
-                    ft.FilledButton("Save changes", on_click=save_changes),
+                    ft.FilledButton(
+                        "Save changes",
+                        style=primary_button_style,
+                        on_click=save_changes,
+                    ),
                 ],
                 actions_alignment=ft.MainAxisAlignment.END,
             )
@@ -418,8 +543,8 @@ def main(page: ft.Page) -> None:
         tags = ft.Row(
             controls=[
                 ft.Container(
-                    content=ft.Text(label, size=11, color=ACCENT),
-                    bgcolor="#EEF2EB",
+                    content=ft.Text(label, size=11, color=LATTE_TEXT),
+                    bgcolor=LATTE,
                     border_radius=20,
                     padding=ft.Padding.symmetric(horizontal=9, vertical=5),
                 )
@@ -433,7 +558,7 @@ def main(page: ft.Page) -> None:
             content=ft.Container(
                 content=ft.Column(
                     [
-                        item_image(item.id, 260, 174),
+                        item_image(item, 260, 174),
                         ft.Row(
                             [
                                 ft.Text(
@@ -453,7 +578,7 @@ def main(page: ft.Page) -> None:
                                 ),
                                 ft.IconButton(
                                     icon=ft.Icons.DELETE_OUTLINE,
-                                    icon_color="#9A514B",
+                                    icon_color=ERROR,
                                     tooltip="Delete item",
                                     on_click=lambda _event: page.run_task(
                                         delete_item, item
@@ -468,11 +593,12 @@ def main(page: ft.Page) -> None:
                     spacing=10,
                     tight=True,
                 ),
-                padding=12,
+                padding=16,
                 bgcolor=SURFACE,
-                border_radius=16,
+                border_radius=14,
+                border=ft.Border.all(1, BORDER),
             ),
-            elevation=1,
+            elevation=0,
         )
 
     def _set_filter_options(
@@ -574,22 +700,24 @@ def main(page: ft.Page) -> None:
                     [
                         ft.Container(
                             content=ft.Icon(
-                                ft.Icons.AUTO_AWESOME, color=ACCENT, size=20
+                                ft.Icons.ADD_PHOTO_ALTERNATE_OUTLINED,
+                                color=ACCENT,
+                                size=20,
                             ),
-                            bgcolor="#EEF2EB",
+                            bgcolor=LATTE,
                             border_radius=12,
                             padding=10,
                         ),
                         ft.Column(
                             [
                                 ft.Text(
-                                    "Add a clothing item",
+                                    "Add a piece",
                                     size=18,
                                     weight=ft.FontWeight.W_600,
                                     color=INK,
                                 ),
                                 ft.Text(
-                                    "Choose a photo, then review its AI-generated tags.",
+                                    "Upload a photo to pre-fill item details automatically.",
                                     size=13,
                                     color=MUTED,
                                 ),
@@ -604,7 +732,8 @@ def main(page: ft.Page) -> None:
                     [
                         ft.OutlinedButton(
                             "Choose photo",
-                            icon=ft.Icons.UPLOAD_FILE,
+                            icon=ft.Icons.ADD_PHOTO_ALTERNATE_OUTLINED,
+                            style=secondary_button_style,
                             action=ft.PickFiles(
                                 file_picker,
                                 dialog_title="Choose a clothing photo",
@@ -630,9 +759,9 @@ def main(page: ft.Page) -> None:
             spacing=16,
         ),
         bgcolor=SURFACE,
-        border_radius=18,
+        border_radius=14,
         padding=20,
-        border=ft.Border.all(1, "#E7EAE5"),
+        border=ft.Border.all(1, BORDER),
     )
     wardrobe_view = ft.Column(
         [
@@ -653,7 +782,8 @@ def main(page: ft.Page) -> None:
                     ),
                     ft.OutlinedButton(
                         "Reset filters",
-                        icon=ft.Icons.FILTER_ALT_OFF,
+                        icon=ft.Icons.TUNE_ROUNDED,
+                        style=secondary_button_style,
                         on_click=reset_filters,
                     ),
                 ],
@@ -676,7 +806,12 @@ def main(page: ft.Page) -> None:
             ft.DropdownOption(key=value, text=value)
             for value in ("University Lecture", "Casual", "Formal", "Sport", "Date")
         ],
-        col={"xs": 12, "md": 5},
+        filled=True,
+        fill_color=SURFACE,
+        border_color=BORDER,
+        focused_border_color=ACCENT,
+        color=INK,
+        col={"xs": 12, "md": 4},
     )
     weather_field = ft.Dropdown(
         label="Weather",
@@ -690,13 +825,22 @@ def main(page: ft.Page) -> None:
                 "Hot / Summer",
             )
         ],
+        filled=True,
+        fill_color=SURFACE,
+        border_color=BORDER,
+        focused_border_color=ACCENT,
+        color=INK,
         col={"xs": 12, "md": 5},
     )
     temperature_field = ft.TextField(
         label="Temperature (C)",
         value="16",
         keyboard_type=ft.KeyboardType.NUMBER,
-        col={"xs": 12, "md": 2},
+        filled=True,
+        fill_color=SURFACE,
+        border_color=BORDER,
+        focused_border_color=ACCENT,
+        col={"xs": 12, "md": 3},
     )
     outfit_progress = ft.ProgressRing(visible=False, width=22, height=22)
     recommendations_column = ft.Column(spacing=14, scroll=ft.ScrollMode.AUTO, expand=True)
@@ -715,7 +859,7 @@ def main(page: ft.Page) -> None:
             ft.Container(
                 content=ft.Column(
                     [
-                        item_image(item.id, 76, 92),
+                        item_image(item, 76, 92),
                         ft.Text(
                             item.name,
                             size=12,
@@ -729,7 +873,7 @@ def main(page: ft.Page) -> None:
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
                 padding=8,
-                bgcolor="#F6F7F4",
+                bgcolor=LATTE,
                 border_radius=12,
             )
             for item in matched_items
@@ -741,12 +885,12 @@ def main(page: ft.Page) -> None:
                         [
                             ft.Container(
                                 content=ft.Text(
-                                    f"LOOK {index:02d}",
+                                    f"Outfit {index}",
                                     size=11,
                                     weight=ft.FontWeight.W_600,
-                                    color=ACCENT,
+                                    color=LATTE_TEXT,
                                 ),
-                                bgcolor="#EEF2EB",
+                                bgcolor=LATTE,
                                 border_radius=20,
                                 padding=ft.Padding.symmetric(
                                     horizontal=10, vertical=6
@@ -770,9 +914,9 @@ def main(page: ft.Page) -> None:
                 spacing=14,
             ),
             bgcolor=SURFACE,
-            border_radius=16,
-            border=ft.Border.all(1, "#E7EAE5"),
-            padding=18,
+            border_radius=14,
+            border=ft.Border.all(1, BORDER),
+            padding=16,
         )
 
     async def generate_outfits(_event: object) -> None:
@@ -800,8 +944,8 @@ def main(page: ft.Page) -> None:
                 recommendations_column.controls = [
                     ft.Container(
                         content=ft.Text(
-                            "Add at least two clothing items to your wardrobe "
-                            "before generating outfit ideas.",
+                            "Add at least two pieces to your wardrobe before "
+                            "asking for outfit ideas.",
                             color=MUTED,
                         ),
                         bgcolor=SURFACE,
@@ -826,10 +970,11 @@ def main(page: ft.Page) -> None:
                 ft.Container(
                     content=ft.Text(
                         friendly_error(exc, "generate outfit ideas"),
-                        color="#9A4141",
+                        color=ERROR,
                     ),
-                    bgcolor="#FFF0EE",
-                    border_radius=12,
+                    bgcolor="#F8EDE8",
+                    border_radius=14,
+                    border=ft.Border.all(1, BORDER),
                     padding=16,
                 )
             ]
@@ -839,8 +984,9 @@ def main(page: ft.Page) -> None:
             page.update()
 
     generate_button = ft.FilledButton(
-        "Generate outfits",
-        icon=ft.Icons.AUTO_AWESOME,
+        "Suggest outfits",
+        icon=ft.Icons.CHECKROOM_OUTLINED,
+        style=primary_button_style,
         on_click=generate_outfits,
     )
     outfits_view = ft.Column(
@@ -849,14 +995,14 @@ def main(page: ft.Page) -> None:
                 content=ft.Column(
                     [
                         ft.Text(
-                            "Dress for the moment",
+                            "Plan an outfit",
                             size=22,
                             weight=ft.FontWeight.W_600,
                             color=INK,
                         ),
                         ft.Text(
                             "Choose an occasion and conditions; recommendations use "
-                            "only pieces in your wardrobe.",
+                            "the pieces you already own.",
                             color=MUTED,
                             size=13,
                         ),
@@ -874,9 +1020,9 @@ def main(page: ft.Page) -> None:
                     spacing=14,
                 ),
                 bgcolor=SURFACE,
-                border_radius=18,
+                border_radius=14,
                 padding=20,
-                border=ft.Border.all(1, "#E7EAE5"),
+                border=ft.Border.all(1, BORDER),
             ),
             recommendations_column,
         ],
@@ -892,84 +1038,75 @@ def main(page: ft.Page) -> None:
         navigation.controls = [
             ft.FilledButton(
                 "Wardrobe",
-                icon=ft.Icons.CHECKROOM,
+                icon=ft.Icons.CHECKROOM_OUTLINED,
+                style=primary_button_style,
                 on_click=lambda _event: switch_view(0),
             )
             if index == 0
             else ft.OutlinedButton(
                 "Wardrobe",
-                icon=ft.Icons.CHECKROOM,
+                icon=ft.Icons.CHECKROOM_OUTLINED,
+                style=secondary_button_style,
                 on_click=lambda _event: switch_view(0),
             ),
             ft.FilledButton(
-                "Outfit recommender",
-                icon=ft.Icons.AUTO_AWESOME,
+                "Outfit Ideas",
+                icon=ft.Icons.CHECKROOM_OUTLINED,
+                style=primary_button_style,
                 on_click=lambda _event: switch_view(1),
             )
             if index == 1
             else ft.OutlinedButton(
-                "Outfit recommender",
-                icon=ft.Icons.AUTO_AWESOME,
+                "Outfit Ideas",
+                icon=ft.Icons.CHECKROOM_OUTLINED,
+                style=secondary_button_style,
                 on_click=lambda _event: switch_view(1),
             ),
         ]
         page.update()
 
-    mode_is_live = wardrobe.ai_mode == "live"
-    status_text = "Live Gemini AI Mode" if mode_is_live else "Local Mock Mode"
-    status_badge = ft.Container(
-        content=ft.Row(
-            [
-                ft.Container(
-                    width=8,
-                    height=8,
-                    bgcolor="#4E9A61" if mode_is_live else "#C38B43",
-                    border_radius=10,
-                ),
-                ft.Text(
-                    status_text,
-                    size=12,
-                    weight=ft.FontWeight.W_600,
-                    color=ACCENT if mode_is_live else "#845E2C",
-                ),
-            ],
-            spacing=8,
-        ),
-        bgcolor="#EAF3E9" if mode_is_live else "#F7F0E3",
-        border_radius=20,
-        padding=ft.Padding.symmetric(horizontal=12, vertical=8),
+    local_mode_note = ft.Text(
+        "Local mode · Add a Gemini key to enable online suggestions.",
+        size=11,
+        color=MUTED,
+        visible=wardrobe.ai_mode == "mock",
     )
     page.add(
-        ft.Column(
-            [
-                ft.Row(
-                    [
-                        ft.Column(
-                            [
-                                ft.Text(
-                                    "FitSense",
-                                    size=30,
-                                    weight=ft.FontWeight.W_700,
-                                    color=INK,
-                                ),
-                                ft.Text(
-                                    "A thoughtful closet, styled with a little intelligence.",
-                                    size=14,
-                                    color=MUTED,
-                                ),
-                            ],
-                            spacing=2,
-                        ),
-                        status_badge,
-                    ],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    wrap=True,
-                ),
-                navigation,
-                view_host,
+        ft.Row(
+            controls=[
+                ft.Container(
+                    content=ft.Column(
+                        [
+                            ft.Column(
+                                [
+                                    ft.Text(
+                                        "FitSense",
+                                        size=30,
+                                        weight=ft.FontWeight.W_700,
+                                        color=INK,
+                                    ),
+                                    ft.Text(
+                                        "Personal wardrobe & daily outfit planner",
+                                        size=14,
+                                        color=MUTED,
+                                    ),
+                                ],
+                                spacing=2,
+                            ),
+                            navigation,
+                            view_host,
+                            local_mode_note,
+                        ],
+                        spacing=18,
+                        expand=True,
+                    ),
+                    max_width=1020,
+                    expand=True,
+                    padding=ft.Padding.symmetric(horizontal=24, vertical=24),
+                )
             ],
-            spacing=18,
+            alignment=ft.MainAxisAlignment.CENTER,
+            vertical_alignment=ft.CrossAxisAlignment.STRETCH,
             expand=True,
         )
     )
