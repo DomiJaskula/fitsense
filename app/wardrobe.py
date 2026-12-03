@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import re
 import shutil
+import tempfile
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Iterator
 
 from app.ai_service import AIService
 from app.config import IMAGE_DIR
@@ -41,6 +45,20 @@ class Wardrobe:
         self.image_dir = Path(image_dir).expanduser().resolve()
         self.image_dir.mkdir(parents=True, exist_ok=True)
 
+    @property
+    def ai_mode(self) -> str:
+        """Return the active AI mode for user-facing status."""
+        return "mock" if self.ai_service.mock_mode else "live"
+
+    def analyze_image(self, image_path: str | Path) -> ItemMetadata:
+        """Analyze an uploaded image through the configured AI service."""
+        return self.ai_service.analyze_image(image_path)
+
+    def analyze_image_bytes(self, filename: str, image_data: bytes) -> ItemMetadata:
+        """Analyze an uploaded image supplied as bytes, such as a browser upload."""
+        with self._temporary_image(filename, image_data) as image_path:
+            return self.analyze_image(image_path)
+
     def add_item(
         self,
         image_path: str | Path,
@@ -60,6 +78,16 @@ class Wardrobe:
                     f"could not be cleaned up: {cleanup_error}"
                 ) from exc
             raise
+
+    def add_item_from_bytes(
+        self,
+        filename: str,
+        image_data: bytes,
+        metadata: ItemMetadata | None = None,
+    ) -> WardrobeItem:
+        """Add a browser-uploaded image while keeping temporary files in this layer."""
+        with self._temporary_image(filename, image_data) as image_path:
+            return self.add_item(image_path, metadata)
 
     def get_item(self, item_id: int) -> WardrobeItem | None:
         """Return one wardrobe item by ID."""
@@ -156,6 +184,23 @@ class Wardrobe:
                 f"Could not copy image into wardrobe storage: {exc}"
             ) from exc
         return destination
+
+    @staticmethod
+    @contextmanager
+    def _temporary_image(filename: str, image_data: bytes) -> Iterator[Path]:
+        """Yield validated-name temporary storage for an in-memory image upload."""
+        suffix = Path(filename).suffix.lower()
+        if suffix not in SUPPORTED_IMAGE_SUFFIXES:
+            raise ValueError(f"Unsupported image format: {suffix or '(no extension)'}.")
+        if not image_data:
+            raise ValueError("Image file is empty.")
+
+        stem = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(filename).stem).strip("_")
+        safe_name = f"{stem[:80] or 'upload'}{suffix}"
+        with tempfile.TemporaryDirectory(prefix="ai-wardrobe-") as directory:
+            image_path = Path(directory) / safe_name
+            image_path.write_bytes(image_data)
+            yield image_path
 
     def _managed_path(self, stored_path: str | Path) -> Path:
         """Resolve a database path and ensure it belongs to managed storage."""
