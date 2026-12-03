@@ -8,6 +8,7 @@ import flet as ft
 from pydantic import ValidationError
 
 from app.ai_service import AIServiceError, AIServiceTimeoutError, InvalidImageError
+from app.image_processing import PlainBackgroundRemovalError
 from app.schemas import ItemFilters, ItemMetadata, OutfitSuggestion, WardrobeItem
 from app.wardrobe import Wardrobe, WardrobeStorageError
 
@@ -86,6 +87,8 @@ def main(page: ft.Page) -> None:
                 "Choose a valid, non-empty image in JPG, PNG, GIF, WebP, "
                 "BMP, or TIFF format."
             )
+        if isinstance(exc, PlainBackgroundRemovalError):
+            return str(exc)
         if isinstance(exc, WardrobeStorageError):
             return (
                 f"FitSense could not {action} because local image storage is "
@@ -184,8 +187,8 @@ def main(page: ft.Page) -> None:
     selected_image_preview = ft.Image(
         src="",
         width=78,
-        height=92,
-        fit=ft.BoxFit.COVER,
+        height=108,
+        fit=ft.BoxFit.CONTAIN,
         border_radius=10,
         visible=False,
         error_content=ft.Icon(ft.Icons.IMAGE_OUTLINED, color=MUTED),
@@ -409,22 +412,28 @@ def main(page: ft.Page) -> None:
             image_data = wardrobe.get_item_image_bytes(item.id)
         except (LookupError, WardrobeStorageError) as exc:
             show_message(friendly_error(exc, "load this item's photo"), error=True)
-            return ft.Container(
-                content=ft.Icon(ft.Icons.IMAGE_OUTLINED, size=34, color=MUTED),
-                bgcolor=LATTE,
-                alignment=ft.Alignment(0, 0),
+            image_content: ft.Control = ft.Icon(
+                ft.Icons.IMAGE_OUTLINED,
+                size=34,
+                color=MUTED,
+            )
+        else:
+            image_content = ft.Image(
+                src=image_data,
                 width=width,
                 height=height,
+                fit=ft.BoxFit.CONTAIN,
                 border_radius=10,
+                semantics_label=item.name,
+                error_content=ft.Icon(ft.Icons.IMAGE_OUTLINED, color=MUTED),
             )
-        return ft.Image(
-            src=image_data,
+        return ft.Container(
+            content=image_content,
+            bgcolor=LATTE,
+            alignment=ft.Alignment(0, 0),
             width=width,
             height=height,
-            fit=ft.BoxFit.COVER,
             border_radius=10,
-            semantics_label=item.name,
-            error_content=ft.Icon(ft.Icons.IMAGE_OUTLINED, color=MUTED),
         )
 
     def edit_item(item: WardrobeItem) -> None:
@@ -558,7 +567,7 @@ def main(page: ft.Page) -> None:
             content=ft.Container(
                 content=ft.Column(
                     [
-                        item_image(item, 260, 174),
+                        item_image(item, 260, 260),
                         ft.Row(
                             [
                                 ft.Text(
@@ -717,7 +726,8 @@ def main(page: ft.Page) -> None:
                                     color=INK,
                                 ),
                                 ft.Text(
-                                    "Upload a photo to pre-fill item details automatically.",
+                                    "Upload a clothing photo on a plain, contrasting "
+                                    "background to auto-fill details and remove it.",
                                     size=13,
                                     color=MUTED,
                                 ),

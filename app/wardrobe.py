@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import shutil
 import tempfile
 import uuid
 from contextlib import contextmanager
@@ -13,6 +12,7 @@ from typing import Iterator
 from app.ai_service import AIService
 from app.config import IMAGE_DIR
 from app.database import Database
+from app.image_processing import remove_plain_background
 from app.schemas import ItemFilters, ItemMetadata, OutfitRecommendations, WardrobeItem
 
 SUPPORTED_IMAGE_SUFFIXES = {
@@ -189,13 +189,14 @@ class Wardrobe:
             raise FileNotFoundError(f"Image file does not exist: {source}")
         self.ai_service.validate_image_file(source)
 
-        destination = self.image_dir / f"{uuid.uuid4().hex}{suffix}"
+        destination = self.image_dir / f"{uuid.uuid4().hex}.png"
         try:
-            shutil.copyfile(source, destination)
+            processed_image = remove_plain_background(source)
+            destination.write_bytes(processed_image)
         except OSError as exc:
             destination.unlink(missing_ok=True)
             raise WardrobeStorageError(
-                f"Could not copy image into wardrobe storage: {exc}"
+                f"Could not save processed image into wardrobe storage: {exc}"
             ) from exc
         return destination
 
