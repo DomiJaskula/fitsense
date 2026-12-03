@@ -1,32 +1,48 @@
 # FitSense
 
-[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Flet](https://img.shields.io/badge/UI-Flet-7C4DFF)](https://flet.dev/)
-[![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
-[![Pydantic](https://img.shields.io/badge/Validation-Pydantic-E92063)](https://docs.pydantic.dev/)
-[![Google GenAI](https://img.shields.io/badge/AI-Google%20GenAI-4285F4?logo=google&logoColor=white)](https://ai.google.dev/gemini-api/docs)
-[![Tests](https://img.shields.io/badge/Tests-Pytest-0A9EDC?logo=pytest&logoColor=white)](https://pytest.org/)
-
-FitSense is a local-first desktop app for organizing clothing and planning outfits. Add a clothing photo to receive structured AI tags, browse and filter your wardrobe, and get outfit suggestions tailored to an occasion and the weather.
-
-## Features
-
-- **Multimodal auto-tagging:** Gemini analyzes clothing photos and returns `name`, `category`, `color`, `season`, and `formality`. Pydantic validates structured results before they enter the wardrobe.
-- **Context-aware outfit recommendations:** Get two or three distinct outfit ideas based on your clothing inventory, occasion, weather, and temperature.
-- **Zero-config Local Mock Mode:** Run and explore the app without an API key. Add `GEMINI_API_KEY` to `.env` to enable Gemini.
-- **Local persistence:** Clothing images are copied into `data/images/`; metadata is stored in SQLite.
+FitSense is a cross-platform desktop wardrobe manager and context-aware outfit
+planner built with Python and Flet. Catalog clothing locally, refine item
+details, and get outfit suggestions for an occasion and the current weather.
 
 ## Screenshots
 
-Add these screenshots to the `assets/` directory before publishing:
+<table>
+  <tr>
+    <td align="center">
+      <img src="assets/waredrobe.png" alt="FitSense wardrobe view" width="100%">
+      <br><strong>Wardrobe</strong>
+    </td>
+    <td align="center">
+      <img src="assets/outfits.png" alt="FitSense outfit planner" width="100%">
+      <br><strong>Outfit Planner</strong>
+    </td>
+  </tr>
+</table>
 
-![FitSense wardrobe view](assets/wardrobe.png)
+## Features
 
-![FitSense outfit recommendations](assets/outfits.png)
+- **Local wardrobe catalog:** Store clothing photos locally and filter SQLite
+  records by category, season, color, and formality.
+- **Photo-based item details:** Gemini's multimodal API can suggest an item's
+  name, category, color, season, and formality. Pydantic validates the response,
+  and every field can be edited before or after saving.
+- **Plain-background cleanup:** Uploads with a plain, evenly lit background are
+  saved as transparent PNGs. A contrasting background is recommended for pale
+  clothing; busy backgrounds are rejected rather than silently kept.
+- **Outfit planner:** Get two or three suggestions based on your wardrobe,
+  occasion, weather, and temperature.
+- **Local Mock Mode:** If `GEMINI_API_KEY` is unset, the app runs without an API
+  key. You can try the catalog, metadata form, filters, and deterministic outfit
+  suggestions without configuring a cloud service.
 
 ## Architecture
 
-The Flet interface in `app/ui.py` talks only to the `Wardrobe` business service. `app/wardrobe.py` coordinates image storage, database operations, and AI requests. `app/database.py` owns SQLite persistence, while `app/ai_service.py` encapsulates Gemini integration and local mock responses. `app/schemas.py` defines the validated Pydantic data models, and `app/config.py` loads environment settings and project paths.
+The Flet interface in `app/ui.py` calls the `Wardrobe` service in
+`app/wardrobe.py`; it does not execute SQL or call Gemini directly. The service
+coordinates `app/database.py` for SQLite, `app/ai_service.py` for Gemini and
+mock responses, and `app/image_processing.py` for local image cleanup.
+`app/schemas.py` contains the validated data models, and `app/config.py` loads
+environment settings and project paths.
 
 ```text
 fitsense/
@@ -36,58 +52,63 @@ fitsense/
 │   ├── schemas.py
 │   ├── database.py
 │   ├── ai_service.py
+│   ├── image_processing.py
 │   ├── wardrobe.py
 │   └── ui.py
-├── tests/
-│   └── test_wardrobe.py
+├── assets/
+│   ├── outfits.png
+│   └── waredrobe.png
 ├── data/
-│   └── images/          # Created as needed; local uploads are gitignored
+│   └── images/                 # Created as needed; local data is gitignored
+├── tests/
+│   ├── test_ui.py
+│   └── test_wardrobe.py
 ├── .env.example
 ├── .gitignore
-├── requirements.txt
-└── README.md
+├── README.md
+└── requirements.txt
 ```
 
-### Technology
+## Tech Stack
 
 - Python 3.11+
 - Flet desktop UI
 - SQLite
 - Pydantic
-- Google GenAI SDK (`gemini-3.5-flash-lite` by default)
+- Google GenAI SDK (`google-genai`)
+- Pillow for local image processing
 - Pytest
 
 ## Quickstart
 
-1. Create and activate a virtual environment:
+Clone the repository and create an environment:
 
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   ```
+```bash
+git clone https://github.com/DomiJaskula/fitsense.git
+cd fitsense
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
 
-2. Install the project dependencies:
+The app runs in Local Mock Mode without setup. To enable Gemini, copy the
+example environment file and add your API key:
 
-   ```bash
-   python -m pip install -r requirements.txt
-   ```
+```bash
+cp .env.example .env
+```
 
-3. Optionally configure Gemini. Copy `.env.example` to `.env` and set your API key:
+Set `GEMINI_API_KEY` in `.env`. The configured default model is
+`gemini-3.5-flash-lite`.
 
-   ```bash
-   cp .env.example .env
-   ```
+Run the app from the repository root:
 
-   Set `GEMINI_API_KEY` in `.env` to enable Live Gemini AI Mode. Without a key, the app uses Local Mock Mode.
+```bash
+python -m app.ui
+```
 
-4. Launch the desktop app from the project root:
+Run the tests:
 
-   ```bash
-   python -m app.ui
-   ```
-
-5. Run the tests:
-
-   ```bash
-   pytest
-   ```
+```bash
+pytest
+```
