@@ -46,7 +46,7 @@ fitsense/
 - Flet desktop UI
 - SQLite
 - Pydantic
-- Google GenAI SDK (`gemini-2.5-flash` by default)
+- Google GenAI SDK (`gemini-3.5-flash-lite` by default)
 - Pytest
 
 ## Quickstart

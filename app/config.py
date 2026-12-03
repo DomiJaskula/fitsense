@@ -18,6 +18,6 @@ def _project_path(value: str) -> Path:
 
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 DATABASE_PATH = _project_path(os.getenv("DATABASE_PATH", "data/wardrobe.db"))
 IMAGE_DIR = _project_path(os.getenv("IMAGE_DIR", "data/images"))
