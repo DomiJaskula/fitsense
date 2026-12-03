@@ -73,6 +73,21 @@ def test_add_item_rejects_invalid_image_contents(
     assert list(wardrobe.image_dir.iterdir()) == []
 
 
+def test_add_item_from_bytes_supports_browser_uploads(
+    wardrobe: Wardrobe, tmp_path: Path
+) -> None:
+    image = create_image(tmp_path, "cream-knit.png")
+    image_data = image.read_bytes()
+
+    metadata = wardrobe.analyze_image_bytes("cream-knit.png", image_data)
+    item = wardrobe.add_item_from_bytes("cream-knit.png", image_data, metadata)
+
+    stored_path = Path(item.image_path)
+    assert item.name == "Cream Knit"
+    assert stored_path.read_bytes() == image_data
+    assert list(wardrobe.image_dir.iterdir()) == [stored_path]
+
+
 def test_list_items_filters_by_all_requested_fields(
     wardrobe: Wardrobe, tmp_path: Path
 ) -> None:
@@ -114,6 +129,29 @@ def test_delete_item_removes_database_record_and_image(
     assert wardrobe.get_item(item.id) is None
     assert not stored_path.exists()
     assert not wardrobe.delete_item(item.id)
+
+
+def test_item_image_can_be_loaded_and_metadata_edited(
+    wardrobe: Wardrobe, tmp_path: Path
+) -> None:
+    source = create_image(tmp_path, "black-jeans.png")
+    item = wardrobe.add_item(source)
+    updated_metadata = ItemMetadata(
+        name="Black denim jeans",
+        category="Pants",
+        color="Black",
+        season="All-season",
+        formality="Casual",
+    )
+
+    image_data = wardrobe.get_item_image_bytes(item.id)
+    updated = wardrobe.update_item(item.id, updated_metadata)
+
+    assert image_data == source.read_bytes()
+    assert updated is not None
+    assert updated.name == "Black denim jeans"
+    assert updated.image_path == item.image_path
+    assert Path(updated.image_path).is_file()
 
 
 def test_outfit_recommendations_work_in_mock_mode(
