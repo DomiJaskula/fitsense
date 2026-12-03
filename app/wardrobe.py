@@ -93,6 +93,20 @@ class Wardrobe:
         """Return one wardrobe item by ID."""
         return self.database.get_item(item_id)
 
+    def get_item_image_bytes(self, item_id: int) -> bytes:
+        """Read a managed item image for rendering in the UI."""
+        item = self.database.get_item(item_id)
+        if item is None:
+            raise LookupError(f"Wardrobe item {item_id} does not exist.")
+
+        image_path = self._managed_path(item.image_path)
+        try:
+            return image_path.read_bytes()
+        except OSError as exc:
+            raise WardrobeStorageError(
+                f"Could not read the image for wardrobe item {item_id}: {exc}"
+            ) from exc
+
     def list_items(self, filters: ItemFilters | None = None) -> list[WardrobeItem]:
         """Return wardrobe items matching all supplied filters."""
         return self.database.list_items(filters)

@@ -9,7 +9,7 @@ import flet as ft
 from pydantic import ValidationError
 
 from app.schemas import ItemFilters, ItemMetadata, OutfitSuggestion, WardrobeItem
-from app.wardrobe import Wardrobe
+from app.wardrobe import Wardrobe, WardrobeStorageError
 
 BACKGROUND = "#F5F5F2"
 SURFACE = "#FFFFFF"
@@ -278,6 +278,88 @@ def main(page: ft.Page) -> None:
         except Exception as exc:
             show_message(f"Could not delete the item: {exc}", error=True)
 
+    def item_image(item_id: int, width: int, height: int) -> ft.Control:
+        try:
+            image_data = wardrobe.get_item_image_bytes(item_id)
+        except (LookupError, WardrobeStorageError) as exc:
+            show_message(f"Could not load an item photo: {exc}", error=True)
+            return ft.Container(
+                content=ft.Icon(ft.Icons.IMAGE_OUTLINED, size=34, color=MUTED),
+                bgcolor="#ECEEEA",
+                alignment=ft.Alignment(0, 0),
+                width=width,
+                height=height,
+                border_radius=12,
+            )
+        return ft.Image(
+            src=image_data,
+            width=width,
+            height=height,
+            fit=ft.BoxFit.COVER,
+            border_radius=12,
+            error_content=ft.Icon(ft.Icons.IMAGE_OUTLINED, color=MUTED),
+        )
+
+    def edit_item(item: WardrobeItem) -> None:
+        name_input = ft.TextField(label="Item name", value=item.name)
+        category_input = ft.TextField(label="Category", value=item.category)
+        color_input = ft.TextField(label="Color", value=item.color)
+        season_input = ft.TextField(label="Season", value=item.season)
+        formality_input = ft.TextField(label="Formality", value=item.formality)
+
+        async def save_changes(_event: object) -> None:
+            try:
+                metadata = ItemMetadata(
+                    name=name_input.value,
+                    category=category_input.value,
+                    color=color_input.value,
+                    season=season_input.value,
+                    formality=formality_input.value,
+                )
+            except ValidationError as exc:
+                show_message(f"Please complete the item details: {exc}", error=True)
+                return
+
+            try:
+                updated = await asyncio.to_thread(
+                    wardrobe.update_item, item.id, metadata
+                )
+                page.pop_dialog()
+                if updated is None:
+                    show_message("This item no longer exists.", error=True)
+                    return
+                refresh_items()
+                show_message(f"{updated.name} was updated.")
+            except Exception as exc:
+                show_message(f"Could not update this item: {exc}", error=True)
+
+        page.show_dialog(
+            ft.AlertDialog(
+                modal=True,
+                title=ft.Text(f"Edit {item.name}"),
+                content=ft.Column(
+                    [
+                        name_input,
+                        category_input,
+                        color_input,
+                        season_input,
+                        formality_input,
+                    ],
+                    tight=True,
+                    spacing=8,
+                    scroll=ft.ScrollMode.AUTO,
+                ),
+                actions=[
+                    ft.TextButton(
+                        "Cancel",
+                        on_click=lambda _event: page.pop_dialog(),
+                    ),
+                    ft.FilledButton("Save changes", on_click=save_changes),
+                ],
+                actions_alignment=ft.MainAxisAlignment.END,
+            )
+        )
+
     def item_card(item: WardrobeItem) -> ft.Control:
         tags = ft.Row(
             controls=[
@@ -297,22 +379,7 @@ def main(page: ft.Page) -> None:
             content=ft.Container(
                 content=ft.Column(
                     [
-                        ft.Image(
-                            src=item.image_path,
-                            width=260,
-                            height=174,
-                            fit=ft.BoxFit.COVER,
-                            border_radius=12,
-                            error_content=ft.Container(
-                                content=ft.Icon(
-                                    ft.Icons.IMAGE_OUTLINED, size=34, color=MUTED
-                                ),
-                                bgcolor="#ECEEEA",
-                                alignment=ft.Alignment(0, 0),
-                                width=260,
-                                height=174,
-                            ),
-                        ),
+                        item_image(item.id, 260, 174),
                         ft.Row(
                             [
                                 ft.Text(
@@ -323,6 +390,12 @@ def main(page: ft.Page) -> None:
                                     expand=True,
                                     max_lines=1,
                                     overflow=ft.TextOverflow.ELLIPSIS,
+                                ),
+                                ft.IconButton(
+                                    icon=ft.Icons.EDIT_OUTLINED,
+                                    icon_color=ACCENT,
+                                    tooltip="Edit item",
+                                    on_click=lambda _event: edit_item(item),
                                 ),
                                 ft.IconButton(
                                     icon=ft.Icons.DELETE_OUTLINE,
@@ -551,16 +624,7 @@ def main(page: ft.Page) -> None:
             ft.Container(
                 content=ft.Column(
                     [
-                        ft.Image(
-                            src=item.image_path,
-                            width=76,
-                            height=92,
-                            fit=ft.BoxFit.COVER,
-                            border_radius=10,
-                            error_content=ft.Icon(
-                                ft.Icons.IMAGE_OUTLINED, color=MUTED
-                            ),
-                        ),
+                        item_image(item.id, 76, 92),
                         ft.Text(
                             item.name,
                             size=12,
